@@ -1,0 +1,60 @@
+<resources>
+    <string name="app_name">SongCue</string>
+    <string name="app_description">Announce song titles, artists, and albums on track change with customizable templates and TTS voices.</string>
+    <string name="status_active_ready">SystemUI listener ready</string>
+    <string name="status_scope_missing">SystemUI scope not enabled</string>
+    <string name="status_scope_missing_desc">Enable SystemUI (com.android.systemui) in LSPosed scope and restart SystemUI so announcements can work across all music players.</string>
+    <string name="status_xposed_inactive">Xposed service unavailable</string>
+    <string name="status_xposed_inactive_desc">Enable SongCue in LSPosed Manager first, then reopen this app.</string>
+    <string name="action_request_scope">Grant SystemUI Scope</string>
+    <string name="msg_scope_granted">SystemUI scope granted. Restart SystemUI or reboot to take effect.</string>
+    <string name="msg_scope_failed">Scope request failed: %1$s</string>
+
+    <string name="enable_announcement">Enable track announcement</string>
+    <string name="enable_announcement_desc">Automatically announce track metadata when switching songs.</string>
+
+    <string name="announce_mode_title">Announcement mode</string>
+    <string name="announce_mode_pause_resume">Pause music, announce, then resume</string>
+    <string name="announce_mode_ducking">Lower music volume while announcing (Ducking)</string>
+
+    <string name="announce_album">Announce album (omit when unchanged)</string>
+    <string name="announce_album_desc">Use the full template when switching to a different album; switch to the short template if album is unchanged or missing.</string>
+
+    <string name="allowlist_section_title">Allowed Media Apps</string>
+    <string name="allowlist_summary">Active for %1$d app(s): %2$s</string>
+    <string name="allowlist_summary_empty">No apps selected (announcements paused)</string>
+    <string name="allowlist_manage_button">Select Allowed Apps</string>
+    <string name="allowlist_search_hint">Search app name or package</string>
+    <string name="allowlist_reset_default">Reset Defaults</string>
+    <string name="allowlist_audio_badge">Audio / Music</string>
+    <string name="require_artist_title">Skip media without artist</string>
+    <string name="require_artist_desc">Ignore videos or streams that do not provide an artist tag.</string>
+
+    <string name="template_section_title">Announcement Templates</string>
+    <string name="template_presets_label">Presets</string>
+    <string name="template_preset_radio">Radio Host</string>
+    <string name="template_preset_concise">Concise</string>
+    <string name="template_preset_title_only">Title Only</string>
+    <string name="template_full_label">Full template (when album changes)</string>
+    <string name="template_short_label">Short template (same or no album)</string>
+    <string name="template_token_hint">Tap to insert placeholders: {歌名}, {歌手}, {专辑}</string>
+    <string name="template_preview_full">Album changed: %1$s</string>
+    <string name="template_preview_short">Same album: %1$s</string>
+
+    <string name="voice_section_title">Voice &amp; Timbre</string>
+    <string name="tts_engine_label">TTS Engine</string>
+    <string name="tts_engine_default">System default engine</string>
+    <string name="tts_voice_label">Voice / Timbre</string>
+    <string name="tts_voice_default">Engine default voice</string>
+    <string name="tts_voice_loading">Loading voices…</string>
+    <string name="tts_voice_empty">No selectable voices reported by this engine</string>
+    <string name="tts_voice_search">Search voice or language</string>
+    <string name="tts_rate_label">Template text rate: %1$.2fx</string>
+    <string name="tts_entity_rate_label">Title / Artist / Album rate: %1$.2fx</string>
+    <string name="tts_entity_rate_hint">Adjust song title, artist, and album speed independently from fixed template text.</string>
+    <string name="tts_pitch_label">Pitch: %1$.2fx</string>
+    <string name="action_preview_voice">Preview Voice &amp; Template</string>
+    <string name="action_stop_preview">Stop</string>
+    <string name="action_close">Close</string>
+    <string name="tts_preview_failed">Preview failed: check TTS engine settings</string>
+</resources>

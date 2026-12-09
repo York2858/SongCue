@@ -1,0 +1,30 @@
+# Gradle / build output
+.gradle/
+build/
+/captures/
+.externalNativeBuild/
+.cxx/
+out/
+.kotlin/
+
+# IDE
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+
+# Local configuration
+local.properties
+keystore.properties
+
+# Signing keys
+*.jks
+*.keystore
+*.p12
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+*.log
+*.hprof
