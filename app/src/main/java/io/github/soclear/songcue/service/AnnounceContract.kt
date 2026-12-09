@@ -10,10 +10,12 @@ internal object AnnounceContract {
     const val MSG_CANCEL = 3
     const val MSG_DONE = 4
     const val MSG_RELEASE_TTS = 5
+    const val MSG_IMPORT_FAVORITE_SETTINGS = 6
 
     // Bundle keys for IPC
     const val KEY_SERIAL = "serial"
     const val KEY_TEXT = "text"
+    const val KEY_FAVORITE_EVENT = "favorite_event"
     const val KEY_SEGMENTS = "segments"
     const val KEY_SEGMENT_IS_ENTITY = "segment_is_entity"
     const val KEY_ENGINE = "engine"

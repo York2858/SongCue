@@ -14,9 +14,12 @@ out/
 *.iws
 .vscode/
 
-# Local configuration
+# Local configuration & secrets
 local.properties
 keystore.properties
+signing.properties
+.env
+.env.*
 
 # Signing keys
 *.jks

@@ -1,11 +1,15 @@
 <resources>
+    <string name="favorite_speech_title">Favorite announcements</string>
+    <string name="favorite_speech_added">Favorited message</string>
+    <string name="favorite_speech_removed">Unfavorited message</string>
+    <string name="favorite_speech_volume">Favorite announcement volume %1$d%%</string>
     <string name="app_name">SongCue</string>
     <string name="app_description">Announce song titles, artists, and albums on track change with customizable templates and TTS voices.</string>
     <string name="status_active_ready">SystemUI listener ready</string>
     <string name="status_scope_missing">SystemUI scope not enabled</string>
     <string name="status_scope_missing_desc">Enable SystemUI (com.android.systemui) in LSPosed scope and restart SystemUI so announcements can work across all music players.</string>
     <string name="status_xposed_inactive">Xposed service unavailable</string>
-    <string name="status_xposed_inactive_desc">Enable SongCue in LSPosed Manager first, then reopen this app.</string>
+    <string name="status_xposed_inactive_desc">If this persists, check that SongCue is enabled in LSPosed Manager.</string>
     <string name="action_request_scope">Grant SystemUI Scope</string>
     <string name="msg_scope_granted">SystemUI scope granted. Restart SystemUI or reboot to take effect.</string>
     <string name="msg_scope_failed">Scope request failed: %1$s</string>

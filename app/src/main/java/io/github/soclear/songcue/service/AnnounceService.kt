@@ -3,7 +3,6 @@ package io.github.soclear.songcue.service
 import android.app.Service
 import android.content.Context
 import android.content.Intent
-import android.content.SharedPreferences
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
@@ -19,8 +18,6 @@ import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.util.Log
 import androidx.core.content.edit
-import io.github.libxposed.service.XposedService
-import io.github.libxposed.service.XposedServiceHelper
 import io.github.soclear.songcue.hook.AnnouncementSegment
 import java.util.Locale
 
@@ -42,18 +39,6 @@ class AnnounceService : Service() {
     private var pendingRequest: SpeakRequest? = null
     private var audioManager: AudioManager? = null
     private var duckFocusRequest: AudioFocusRequest? = null
-    @Volatile
-    private var xposedPrefs: SharedPreferences? = null
-
-    private val xposedServiceListener = object : XposedServiceHelper.OnServiceListener {
-        override fun onServiceBind(service: XposedService) {
-            xposedPrefs = service.getRemotePreferences(AnnounceContract.PREF_NAME)
-        }
-
-        override fun onServiceDied(service: XposedService) {
-            xposedPrefs = null
-        }
-    }
 
     private data class SpeakRequest(
         val serial: Int,
@@ -85,9 +70,22 @@ class AnnounceService : Service() {
                 val engine = data.getString(AnnounceContract.KEY_ENGINE).orEmpty().trim()
                 ensureTtsInitialized(engine)
             }
+            AnnounceContract.MSG_IMPORT_FAVORITE_SETTINGS -> {
+                FavoriteSpeechSettings.importLegacy(FavoriteSpeechSettings.preferences(this), data)
+            }
             AnnounceContract.MSG_SPEAK -> {
                 val serial = data.getInt(AnnounceContract.KEY_SERIAL, -1)
-                val text = data.getString(AnnounceContract.KEY_TEXT).orEmpty()
+                val favorite = if (data.containsKey(AnnounceContract.KEY_FAVORITE_EVENT)) {
+                    val prefs = FavoriteSpeechSettings.preferences(this)
+                    FavoriteSpeechSettings.importLegacy(prefs, data)
+                    FavoriteSpeechSettings.read(prefs)
+                } else null
+                if (favorite != null && (!favorite.enabled || favorite.volumePercent == 0)) {
+                    sendDone(msg.replyTo, serial)
+                    return@Handler true
+                }
+                val text = favorite?.textFor(data.getBoolean(AnnounceContract.KEY_FAVORITE_EVENT))
+                    ?: data.getString(AnnounceContract.KEY_TEXT).orEmpty()
                 if (serial < 0 || text.isBlank()) {
                     sendDone(msg.replyTo, serial)
                     return@Handler true
@@ -113,7 +111,8 @@ class AnnounceService : Service() {
                     .coerceIn(0.35f, 2.5f)
                 val pitch = (if (useSavedVoice) saved.pitch else data.getFloat(AnnounceContract.KEY_PITCH, 1.0f))
                     .coerceIn(0.5f, 2.0f)
-                val volume = data.getFloat(AnnounceContract.KEY_VOLUME, 1.0f).coerceIn(0.0f, 1.0f)
+                val volume = favorite?.let { it.volumePercent / 100f }
+                    ?: data.getFloat(AnnounceContract.KEY_VOLUME, 1.0f).coerceIn(0.0f, 1.0f)
 
                 if (!useSavedVoice) {
                     mirrorSavedVoiceConfig(engine, voice, baseRate, pitch)
@@ -155,7 +154,6 @@ class AnnounceService : Service() {
     override fun onCreate() {
         super.onCreate()
         audioManager = getSystemService(AudioManager::class.java)
-        runCatching { XposedServiceHelper.registerListener(xposedServiceListener) }
     }
 
     override fun onBind(intent: Intent?): IBinder? {
@@ -182,7 +180,8 @@ class AnnounceService : Service() {
     )
 
     private fun resolveSavedVoiceConfig(): SavedVoiceConfig {
-        val prefs = xposedPrefs ?: getSharedPreferences(AnnounceContract.LOCAL_VOICE_PREFS, Context.MODE_PRIVATE)
+        val prefs = SongCueXposedConnection.preferences()
+            ?: getSharedPreferences(AnnounceContract.LOCAL_VOICE_PREFS, Context.MODE_PRIVATE)
         return SavedVoiceConfig(
             engine = prefs.getString(AnnounceContract.PREF_TTS_ENGINE, "").orEmpty().trim(),
             voice = prefs.getString(AnnounceContract.PREF_TTS_VOICE, "").orEmpty().trim(),
@@ -207,7 +206,7 @@ class AnnounceService : Service() {
     }
 
     private fun handleSpeak(request: SpeakRequest) {
-        cancelActiveSpeech(notifyCaller = false)
+        cancelActiveSpeech(notifyCaller = true)
         activeSerial = request.serial
         pendingRequest = request
         main.postDelayed(timeoutRunnable, SPEECH_TIMEOUT_MS)

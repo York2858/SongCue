@@ -31,6 +31,8 @@ import io.github.soclear.songcue.service.AnnounceContract
  */
 object SystemUiMediaCue {
     private const val TAG = "SongCue"
+    private const val NEUTRON_PACKAGE = "com.neutroncode.mp"
+    private const val NEUTRON_FAVORITE_CHANGED_EVENT = "io.github.neutronlyrichook.event.FAVORITE_CHANGED"
     private const val METADATA_SETTLE_DELAY_MS = 220L
     private const val PAUSE_TIMEOUT_MS = 1_500L
     private const val SERVICE_CONNECT_TIMEOUT_MS = 3_000L
@@ -65,6 +67,7 @@ object SystemUiMediaCue {
     ) {
         private val main = Handler(Looper.getMainLooper())
         private val watchers = LinkedHashMap<MediaSession.Token, SessionWatcher>()
+        private val neutronWatchers = HashMap<MediaSession.Token, NeutronFavoriteWatcher>()
         private val inFlightCallbacks = HashMap<Int, (Int) -> Unit>()
         private var speechSerial = 0
 
@@ -74,6 +77,7 @@ object SystemUiMediaCue {
         private var bindingInProgress = false
         private var reconnectDelayMs = 1_000L
         private var pendingSpeak: PendingSpeak? = null
+        private var pendingFavorite: Boolean? = null
 
         private data class PendingSpeak(
             val serial: Int,
@@ -110,6 +114,12 @@ object SystemUiMediaCue {
             evaluateIdleState()
         }
 
+        private val favoriteConnectTimeout = Runnable {
+            pendingFavorite = null
+            Log.w(TAG, "AnnounceService bind timed out for a Neutron favorite")
+            evaluateIdleState()
+        }
+
         private val serviceConnection = object : ServiceConnection {
             override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
                 main.post {
@@ -117,8 +127,9 @@ object SystemUiMediaCue {
                     reconnectDelayMs = 1_000L
                     remoteMessenger = service?.let { Messenger(it) }
                     Log.d(TAG, "AnnounceService connected")
-                    prewarmTts()
+                    if (watchers.values.any { it.isActiveForBinding() }) prewarmTts()
                     flushPendingSpeak()
+                    flushPendingFavorite()
                     evaluateIdleState()
                 }
             }
@@ -199,9 +210,10 @@ object SystemUiMediaCue {
         }
 
         private fun syncControllers(controllers: List<MediaController>?) {
+            val sessions = controllers.orEmpty()
+            syncNeutronSessions(sessions)
             val enabled = preferences.getBoolean(AnnounceContract.PREF_ENABLED, true)
-            val list = if (enabled) controllers.orEmpty() else emptyList()
-            val validControllers = list.filter { isPackageAllowed(it.packageName) }
+            val validControllers = if (enabled) sessions.filter { isPackageAllowed(it.packageName) } else emptyList()
             val activeTokens = validControllers.mapTo(HashSet()) { it.sessionToken }
 
             val iterator = watchers.entries.iterator()
@@ -223,8 +235,21 @@ object SystemUiMediaCue {
             evaluateIdleState()
         }
 
+        private fun syncNeutronSessions(controllers: List<MediaController>) {
+            val neutronSessions = controllers.filter { it.packageName == NEUTRON_PACKAGE }
+            val activeTokens = neutronSessions.mapTo(HashSet()) { it.sessionToken }
+            neutronWatchers.keys.filterNot { it in activeTokens }.forEach { token ->
+                neutronWatchers.remove(token)?.close()
+            }
+            neutronSessions.forEach { controller ->
+                neutronWatchers.getOrPut(controller.sessionToken) {
+                    NeutronFavoriteWatcher(controller).also { controller.registerCallback(it, main) }
+                }
+            }
+        }
+
         private fun hasAnyActiveSession(): Boolean {
-            if (inFlightCallbacks.isNotEmpty() || pendingSpeak != null) return true
+            if (inFlightCallbacks.isNotEmpty() || pendingSpeak != null || pendingFavorite != null) return true
             return watchers.values.any { it.isActiveForBinding() }
         }
 
@@ -320,6 +345,43 @@ object SystemUiMediaCue {
             sendSpeakMessage(remote, queued.serial, queued.bundle, queued.onDone)
         }
 
+        private fun announceFavorite(favorite: Boolean) {
+            pendingFavorite = favorite
+            main.removeCallbacks(idleUnbindRunnable)
+            main.removeCallbacks(favoriteConnectTimeout)
+            main.postDelayed(favoriteConnectTimeout, SERVICE_CONNECT_TIMEOUT_MS)
+            flushPendingFavorite()
+        }
+
+        private fun flushPendingFavorite() {
+            val favorite = pendingFavorite ?: return
+            val remote = remoteMessenger
+            if (remote == null) {
+                ensureBound()
+                return
+            }
+            val message = Message.obtain(null, AnnounceContract.MSG_SPEAK).apply {
+                data = Bundle().apply {
+                    putInt(AnnounceContract.KEY_SERIAL, ++speechSerial)
+                    putBoolean(AnnounceContract.KEY_FAVORITE_EVENT, favorite)
+                    putBoolean(AnnounceContract.KEY_USE_SAVED_VOICE, true)
+                    putBoolean(AnnounceContract.KEY_DUCK, true)
+                }
+            }
+            try {
+                remote.send(message)
+                pendingFavorite = null
+                main.removeCallbacks(favoriteConnectTimeout)
+                Log.i(TAG, "Accepted Neutron MediaSession favorite event: $favorite")
+                evaluateIdleState()
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed to send Neutron favorite to AnnounceService", e)
+                remoteMessenger = null
+                releaseBindingOnly()
+                ensureBound()
+            }
+        }
+
         private fun speak(
             text: String,
             segments: List<AnnouncementSegment>,
@@ -404,6 +466,30 @@ object SystemUiMediaCue {
             }
             runCatching { remoteMessenger?.send(msg) }
             evaluateIdleState()
+        }
+
+        private inner class NeutronFavoriteWatcher(
+            private val controller: MediaController,
+        ) : MediaController.Callback() {
+            override fun onSessionEvent(event: String, extras: Bundle?) {
+                if (event != NEUTRON_FAVORITE_CHANGED_EVENT ||
+                    neutronWatchers[controller.sessionToken] !== this
+                ) return
+                val favorite = when (extras?.getInt("rating", -1)) {
+                    5 -> true
+                    0 -> false
+                    else -> return
+                }
+                announceFavorite(favorite)
+            }
+
+            override fun onSessionDestroyed() {
+                if (neutronWatchers.remove(controller.sessionToken, this)) close()
+            }
+
+            fun close() {
+                runCatching { controller.unregisterCallback(this) }
+            }
         }
 
         private inner class SessionWatcher(

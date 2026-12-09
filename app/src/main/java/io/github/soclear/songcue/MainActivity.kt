@@ -53,6 +53,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -69,10 +70,11 @@ import androidx.core.content.edit
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import io.github.libxposed.service.XposedService
-import io.github.libxposed.service.XposedServiceHelper
 import io.github.soclear.songcue.hook.SessionSong
 import io.github.soclear.songcue.service.AnnounceContract
+import io.github.soclear.songcue.service.SongCueXposedConnection
 import io.github.soclear.songcue.service.TtsSpeakHelper
+import io.github.soclear.songcue.ui.FavoriteSpeechCard
 import io.github.soclear.songcue.ui.theme.SongCueTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -80,32 +82,15 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 class MainActivity : ComponentActivity() {
-    companion object {
-        private var xposedService by mutableStateOf<XposedService?>(null)
-        private var preferences by mutableStateOf<SharedPreferences?>(null)
-
-        init {
-            XposedServiceHelper.registerListener(object : XposedServiceHelper.OnServiceListener {
-                override fun onServiceBind(service: XposedService) {
-                    xposedService = service
-                    preferences = service.getRemotePreferences(AnnounceContract.PREF_NAME)
-                }
-
-                override fun onServiceDied(service: XposedService) {
-                    xposedService = null
-                    preferences = null
-                }
-            })
-        }
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
+            val service by SongCueXposedConnection.service.collectAsState()
+            val preferences = remember(service) { SongCueXposedConnection.preferences(service) }
             SongCueTheme {
                 SongCueSettingsScreen(
-                    service = xposedService,
+                    service = service,
                     prefs = preferences,
                     activityLifecycle = lifecycle,
                 )
@@ -367,6 +352,8 @@ private fun SongCueSettingsScreen(
                     )
                 },
             )
+
+            FavoriteSpeechCard()
 
             if (prefs != null) {
                 Card(modifier = Modifier.fillMaxWidth()) {
